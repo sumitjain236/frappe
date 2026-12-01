@@ -600,7 +600,8 @@ frappe.views.ListView = class ListView extends frappe.views.BaseList {
 		if (create.length > 1 || groups.length > 1) return groups;
 	}
 
-	make_new_doc() {
+	/** `values` are set over the ones the filters give. */
+	make_new_doc(values = {}) {
 		const doctype = this.doctype;
 		const options = {};
 		const allowed_filter_types = [
@@ -617,7 +618,7 @@ frappe.views.ListView = class ListView extends frappe.views.BaseList {
 				}
 			}
 		});
-		frappe.new_doc(doctype, options);
+		frappe.new_doc(doctype, { ...options, ...values });
 	}
 
 	async setup_view() {
@@ -3281,8 +3282,13 @@ frappe.views.ListView = class ListView extends frappe.views.BaseList {
 		this.setup_group_button();
 	}
 
+	/** Views that show the Group button: the List, and views built on it that group their rows. */
+	get can_group() {
+		return this.view_name === "List";
+	}
+
 	setup_group_button() {
-		if (this.view_name !== "List" || !this.sort_selector || this.meta.is_virtual) return;
+		if (!this.can_group || !this.sort_selector || this.meta.is_virtual) return;
 
 		this.$group_button = frappe.ui.button({ icon: "list-tree", label: __("Group") });
 		this.$group_button.find(".es-button__label").addClass("truncate max-sm:hidden");
@@ -3389,7 +3395,9 @@ frappe.views.ListView = class ListView extends frappe.views.BaseList {
 			const editor = new frappe.views.ListGroupEditor({
 				doctype: this.doctype,
 				grouping: this.grouping,
-				columns: this.columns.filter((col) => col.type === "Field").map((col) => col.df),
+				columns: (this.columns || [])
+					.filter((col) => col.type === "Field")
+					.map((col) => col.df),
 				filters: this.get_filters_for_args(),
 				on_change: (grouping) => this.set_grouping(grouping),
 				...opts,

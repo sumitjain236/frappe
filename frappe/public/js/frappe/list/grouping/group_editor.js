@@ -11,6 +11,8 @@ export default class GroupEditor {
 	 * @param {Array} [opts.filters] The list's filters: a list of one company names its currency.
 	 * @param {boolean} [opts.show_header=true] The title and Remove grouping; a host with its own title leaves it out.
 	 * @param {frappe.ui.BottomSheet} [opts.sheet] The phone sheet the editor sits in: its pickers open as the sheet's steps.
+	 * @param {number} [opts.max_levels] At most this many levels; a view that can't nest groups passes 1.
+	 * @param {boolean} [opts.list_options=true] Show empty groups, Hide grouped columns and the Alt-click tip: a view without columns leaves them out.
 	 * @param {function} opts.on_change
 	 */
 	constructor(opts) {
@@ -235,7 +237,7 @@ export default class GroupEditor {
 			}
 		});
 
-		if (this.levels.length < this.fields.length) {
+		if (this.levels.length < Math.min(this.fields.length, this.opts.max_levels ?? Infinity)) {
 			$levels.append(
 				$('<div class="group-editor-add flex items-center gap-2"></div>').append(
 					this.row_label(__("then by")),
@@ -407,6 +409,7 @@ export default class GroupEditor {
 			);
 		}
 
+		if (this.opts.list_options === false) return $options;
 		const can_show_empty = this.levels.some((l) => this.field(l.fieldname)?.has_options);
 		$options.append(
 			this.checkbox({
