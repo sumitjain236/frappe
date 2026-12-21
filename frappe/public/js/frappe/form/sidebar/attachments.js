@@ -1,5 +1,14 @@
 // Copyright (c) 2015, Frappe Technologies Pvt. Ltd. and Contributors
 // MIT License. See license.txt
+
+/**
+ * Apps add their own viewers for the attachment preview here, by name. Both methods get
+ * `{ attachment, file_url, frm }`. `can_view(file)` picks the files, and `mount(el, file)` draws
+ * the file and its header in `el`, which is removed when the preview closes. `mount` can return
+ * `{ on_escape }`, which keeps the preview open when it returns true.
+ */
+frappe.provide("frappe.ui.form.attachment_viewers");
+
 frappe.ui.form.Attachments = class Attachments {
 	constructor(opts) {
 		$.extend(this, opts);
@@ -208,12 +217,19 @@ frappe.ui.form.Attachments = class Attachments {
 		}
 
 		let file_name = attachment.file_name || file_url;
-		let preview_type = this.get_preview_type(attachment, file_url);
+		const file = { attachment, file_url, frm: this.frm };
+		const viewer = Object.values(frappe.ui.form.attachment_viewers).find((viewer) =>
+			viewer.can_view(file)
+		);
+		let mounted_viewer;
+		let preview_type = viewer ? "viewer" : this.get_preview_type(attachment, file_url);
 		let escaped_file_name = frappe.utils.escape_html(file_name);
 		let escaped_file_url = frappe.utils.escape_html(file_url);
 		let preview_html = "";
 
-		if (preview_type === "pdf") {
+		if (viewer) {
+			preview_html = "";
+		} else if (preview_type === "pdf") {
 			preview_html = `<iframe src="${escaped_file_url}" title="${escaped_file_name}"></iframe>`;
 		} else if (preview_type === "image") {
 			preview_html = `<img src="${escaped_file_url}" alt="${escaped_file_name}" loading="lazy">`;
@@ -286,6 +302,7 @@ frappe.ui.form.Attachments = class Attachments {
 					$(document).off("keydown.attachment_preview");
 					return;
 				}
+				if (mounted_viewer?.on_escape?.()) return;
 				this.hide_attachment_preview();
 			});
 
@@ -299,7 +316,13 @@ frappe.ui.form.Attachments = class Attachments {
 				this.start_preview_resize(event);
 			});
 
-		if (["csv", "xlsx"].includes(preview_type)) {
+		if (viewer) {
+			this.attachment_preview.find(".attachment-preview-header").addClass("hidden");
+			mounted_viewer = viewer.mount(
+				this.attachment_preview.find(".attachment-preview-body").get(0),
+				file
+			);
+		} else if (["csv", "xlsx"].includes(preview_type)) {
 			this.render_table_preview(attachment, file_url, escaped_file_url, preview_request_id);
 		}
 	}
